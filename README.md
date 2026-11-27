@@ -26,6 +26,8 @@ Skills follow the open `SKILL.md` format. They work in Claude (as an uploaded sk
 <tr><td><img src="docs/images/targets.png" alt="Targets"></td><td><img src="docs/images/dark.png" alt="Dark mode"></td></tr>
 <tr><td colspan="2"><img src="docs/images/cashflow.png" alt="Cash flow ahead: summary cards, monthly surplus or shortfall, salary-account buffer forecast"></td></tr>
 <tr><td colspan="2"><img src="docs/images/income.png" alt="Salary journey: CTC step chart with joins, merit increases and promotions"></td></tr>
+<tr><td colspan="2"><img src="docs/images/record.png" alt="Monthly record: one save per month, salary-account check status and review details"></td></tr>
+<tr><td><img src="docs/images/reconciliation.png" alt="Monthly reconciliation: one salary-account statement, other accounts balance-only"></td><td><img src="docs/images/forecast.png" alt="Forecast vs actual with the optional baseline save"></td></tr>
 <tr><td><img src="docs/images/mobile.png" alt="Phone view" width="260"></td><td></td></tr>
 </table>
 
