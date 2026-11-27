@@ -74,6 +74,18 @@ for tid, t in (d.get('tax') or {}).items():
         if not re.fullmatch(r'\d{4}-\d{2}', str(l.get('last_ay', ''))): warn(f'tax/{tid}.losses_cf: last_ay should be YYYY-YY')
     if t.get('regime') not in ('new', 'old'): warn(f'tax/{tid}.regime should be new or old')
     if not isinstance((t.get('salary') or {}).get('ytd_gross'), (int, float)): warn(f'tax/{tid}.salary.ytd_gross missing')
+for k, m in (d.get('months') or {}).items():
+    for b, st in ((m or {}).get('stmt') or {}).items():
+        for f in ('from', 'to', 'open', 'close'):
+            if st.get(f) is None: err(f'months/{k}.stmt.{b}: {f} missing')
+        net = sum(t.get('a', 0) for t in st.get('txns') or [])
+        if st.get('open') is not None and st.get('close') is not None and st.get('txns') and abs(st['open'] + net - st['close']) > 1: warn(f'months/{k}.stmt.{b}: opening + lines != closing')
+        for t in st.get('txns') or []:
+            if t.get('t') not in ('salary', 'rent', 'reimb', 'card', 'emi', 'sip', 'broker', 'xfer', 'other'): err(f'months/{k}.stmt.{b}: line type {t.get("t")} unknown')
+for k, r in (d.get('records') or {}).items():
+    if not re.fullmatch(r'\d{4}-\d{2}', k): err(f'records/{k}: id must be YYYY-MM')
+    for f in ('saved_at', 'balances', 'cards', 'figures'):
+        if f not in r: err(f'records/{k}: {f} missing')
 for fid, f in (d.get('mf') or {}).items():
     if fid != 'usstocks' and f.get('bucket', 'equity') not in ('equity', 'mixed', 'debt', 'us'): err(f'mf/{fid}.bucket must be equity|mixed|debt|us')
 cc = d.get('ccspend') or {}

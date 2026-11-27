@@ -145,6 +145,14 @@ Conventions:
 | sip_src, direct_equity_src | string | Where an edited `sip` / `direct_equity` came from (e.g. "Edited in Cash flow · 18 Nov 2026") |
 | stock_buys | array | `[{date, ticker, qty, price}]` (optional; feeds the stock budget) |
 | note | string | One or two sentences of context |
+| salary_expected, salary_note | boolean, string | Salary not yet confirmed (shown "(expected)"); where the salary figure came from |
+| next_salary | `{amt, date, for 'YYYY-MM', src}` | A salary credited at the end of this month for the next month, parked here until the next month's record exists |
+| auto_opened | `{at, from, by}` | Set when the record was created automatically (see 5.3) |
+| stmt | `{<bankId>: {from, to, open, close, src, at, by, txns:[{d, a, t, n, bm, ref, utr, who, cand}]}}` | Salary-account statement for the month, written by the maintaining LLM: signed amounts (`a`), type `t` = salary \| rent \| reimb \| card \| emi \| sip \| broker \| xfer \| other, `n` = card id or own bank id, `bm` = budget or bill month, `ref` = linked `inflows` id, `utr` = bank reference |
+| review | `{income\|banks\|cards\|investments: {status, at, by 'user'\|'claude', src, cov:{item:{from, to, src, at, kind, v, via}}, issues}}` | Monthly review evidence. `kind:'recorded'` = received, not yet checked; `v` = the value checked, so a later change flags only that item; `via` = paid from another account |
+| recon_ev | `{key: {date, amt}}` | Corrections typed under Details & corrections (e.g. `card:<id>` payment date and amount) |
+
+**Month opening:** the first online open on or after the 1st creates the new month from last month's fixed items (EMI unpaid, SIP, goal contributions added to the balances, other income) and `next_salary` when it is for that month; otherwise the salary is carried as expected. Offline copies never write.
 
 ### 2.3 `cards/<cardId>` (one per credit card)
 
@@ -353,7 +361,7 @@ A new document starts each April.
 | target, loan | string | `targets` id for need `target`; `loans` id for need `emi` |
 | keep, keep_note | number, string | Amount and reason for need `hold` (editable on the page) |
 | bal, asof, src | number, date, string | Current balance, date, source ("Typed in" when edited on the page) |
-| hist | `{YYYY-MM: balance}` | Month-end balances (the page writes the current month when you type a balance) |
+| hist, hist_at | `{YYYY-MM: balance}`, `{YYYY-MM: date}` | Month-end balances and their dates (the page writes the current month when you type a balance; a statement's closing balance is the month-end) |
 | bal_at, in_adj | ISO timestamp, number | Set by the page: `bal_at` when a balance is typed; `in_adj` = money in added since (see `inflows.bk`), reset to 0 on a typed balance |
 | note | string | One line shown in the detail row |
 
@@ -395,6 +403,19 @@ Rules:
 **Bank balance:** saving an `actual` receipt dated on or after the receiving account's balance date adds it to that account's `bal` (and `hist`); an edit moves the difference (or between accounts) and a delete takes it back. Nothing changes for `expected` receipts, receipts dated before the balance date, or once a new balance has been typed (`bk.at` no longer matches `bal_at`/`asof`). Offline the balance change is kept in `pf-bank-bal`.
 
 Offline, entries and edits are kept in `localStorage` `pf-inflows`. Receipts already in `months.other_credits` are shown alongside and edited in place (each receipt counts once).
+
+### 2.18 `records/<YYYY-MM>` (monthly record; one per month)
+
+| Key | Type | Meaning |
+|---|---|---|
+| month, label | `YYYY-MM`, string | The month saved |
+| saved_at, saved_on, where, by | ISO, date, `db`\|`browser`, `auto`? | When and where it was saved; `by:'auto'` when saved automatically |
+| hdfc | `{state 'pending'\|'reconciled'\|'attention', text, items[], statement:{from, to, open, close, src}}` | Salary-account check status at save time (the key name is historical) |
+| balances | `[{id, name, bal, asof}]` | Dated month-end balance for every account |
+| cards | `[{id, name, bill, paid}]` | Each card's bill and paid status for the month, straight from `cards` |
+| figures | object | Copy of the month record without `review`, `stmt` and `recon_ev` |
+
+Saving the same month again replaces its record. From the 10th, a month that was never saved is saved automatically. The forecast baseline (`settings.cf.saved`) is separate and never touched by a monthly record. Offline: `localStorage` `pf-off-records`.
 
 ---
 
@@ -683,7 +704,8 @@ Money in and out per month: recorded months from `months/*`, then a forecast to 
 - **Salary-account buffer line:** recorded after-bills figures (`months.free_cash`), a diamond for the latest bank balance (from `bank`, need `floor`), dashed forecast month-ends carried forward from it (`previous + in − out`; nothing in that balance is deducted twice), the minimum as a dashed line. One point per month: in the bank balance's month the diamond replaces the after-bills point (the saved figure and the difference are in its tooltip). Hover shows a guide line and a readout; click selects.
 - **Side panel (selected month):** Money in (salary, other income, other money in with ✎ per receipt and "+ Add money in"), Money out (card payments = full statement amounts, EMI, mutual funds, stocks, goal savings, one-offs), Monthly surplus/shortfall, "View entries & calculation". Recorded months write to `months/<YYYY-MM>`; forecast months save an override for that month only (`cf.ovr`); an empty box returns to the default; 0 is allowed.
 - **Forecast defaults:** salary = latest record (+ approx. net raise from the month after `hike_month`: gross monthly × `hike_pct` × `net_share`); other income = latest record (until `rent_until` if set); mutual funds = SIP schedule (Σ `mf.sip` excluding US stocks), stepped up by `sip_step_pct` from `sip_step_from` (or the raise); stocks = `stock_default`; cards = median of the last `avg_n` months of (card bills − money received back), so one unusual month does not swing it; EMI = active loans not paid by others; goal savings = latest month; one-offs = locker fee (if set) and the PPF yearly minimum in March.
-- **Adjust assumptions** (side drawer): raise month and %, SIP step-up % and start month, future stocks, averaging window; live preview; Apply saves `settings.cf` and a dated forecast copy; Reset; Esc closes. The footer lists the links (Income & Investments), the SIP schedule, the stock default, a raise that lands after the window, and "Save this forecast".
+- **Adjust assumptions** (side drawer): raise month and %, SIP step-up % and start month, future stocks, averaging window; live preview; Apply saves `settings.cf` and a dated forecast copy; Reset; Esc closes. The footer lists the links (Income & Investments), the SIP schedule, the stock default and a raise that lands after the window.
+- **Forecast vs actual:** each month is compared with the latest forecast saved before that month began (never rebuilt from actuals; with no such save the table shows Actual only). Online, the page saves a forecast automatically when next month has none and once in the last 7 days of every month (earlier saves are kept). "Save current forecast as baseline" is optional, for a mid-month plan change.
 
 ### 4.4 Net worth (`#wealth`)
 
@@ -815,8 +837,8 @@ Tabs: Overview, By goal, Indian direct equity, My mutual funds, US direct stocks
 
 - By category bars, then (dotted separator) an **Equity vs debt** donut: Equity / Debt / Hybrid (multi-asset) from `mf.bucket`; tap a slice for its funds.
 - Table with fund, goal, invested, current, gain, SIP, 1Y/3M/3Y, rank.
-- Per-fund XIRR from `returns.mf[id].cfs` plus `mv`.
-- Lifetime XIRR (`returns.mf_lifetime`).
+- Per-fund XIRR from `returns.mf[id].cfs` plus `mv` (XIRR column; Gain is shown as Total return); each fund name carries a "Mon YY" pill for its first buy.
+- Lifetime XIRR (`returns.mf_lifetime`). Tile sub-lines are 1–2 pills (e.g. US, Incl. sold), one line each, with the full text on hover/tap.
 
 **US direct stocks:** INR and USD values, P&L in both currencies, weights, XIRR in ₹.
 
@@ -866,7 +888,7 @@ Tabs: Overview, By goal, Indian direct equity, My mutual funds, US direct stocks
 
 ### 4.9 PPF & NPS (`#ppf`)
 
-- The section is always open. Each financial-year card shows its progress bar, value vs target and the yearly-minimum chip (PPF ₹500, NPS ₹1,000).
+- The section is always open. Each financial-year card shows its progress bar, value vs target and the yearly-minimum chip (PPF ₹500, NPS ₹1,000); the PPF card also shows a maturity pill (from `ppf/<FY>.matures`). NPS contributions count by payment date.
 - "Details & edit" (collapsed per card) holds amount to go, contributed vs limit (PPF ₹1,50,000), the rule note (deposit PPF by the 5th to earn that month's interest) and the input fields.
 
 ### 4.10 Cards (`#cards`)
@@ -921,6 +943,8 @@ Card statements update the Cards section the day they arrive: a month still coll
 - `actions` for the selected month, sorted by due date, with amount.
 - Ticking writes `actions/<id>.done` (offline: `localStorage`).
 - Needs attention sits in its own box above the list (see 4.2): live checks, not records, so they clear by themselves.
+- **Monthly record panel:** the selected month, last saved date, the salary-account check status ("<Bank> statement pending", "Awaiting <Bank> statement", "<Bank> reconciled", "<Bank>: one item needs attention") and up to three items that need the user, then one button "Save <Month Year>" (works while the statement is pending) and where it was saved. Review sections, the saved-record preview and the Notion export sit behind one collapsed Details control.
+- Review items: salary and other income are labelled by budget month ("Oct payslip (pays Nov)"); a credit on or after the 20th counts for the next month unless `bm` says otherwise; other accounts are balance-only ("Balance reported by you … as of <date>"); a card bill is checked by a statement debit (`t:'card'`, `n`, `bm`), a typed correction, or `cov.via` (paid from another account).
 
 ### 4.13 Loans (`#loans`)
 
@@ -960,6 +984,7 @@ Card statements update the Cards section the day they arrive: a month still coll
 - Locked accounts (need `locked`, e.g. a fixed deposit under a lien) count as earmarked and never as spare cash. Their card is the same size as the others: "Locker lien" (or "Locked deposit") and a "Locked · <month year>" tag with the details in its tooltip.
 - The detail line shows "+ ₹X money in since" when receipts have moved the balance after it was typed.
 - Online, a typed balance saves to `bank/<id>` (bal, asof today, src "Typed in", hist for the month); offline it stays in the browser.
+- **Monthly reconciliation** (below the accounts): one status line for the salary account only (pending, reconciled, or the items that need the user) with the statement's opening and closing balances. Details & corrections holds the statement result, a short list of matched card payments (date and amount, with the bill) and a Corrections box only for an item that needs information. Other accounts' dated balances and a locked deposit never block this check.
 
 ### 4.17 Tax (`#tax`)
 
@@ -968,7 +993,7 @@ Card statements update the Cards section the day they arrive: a month still coll
 - Capital gains panel: one row per source with a bar (losses left in red, gains right in green, one segment per gain type), an Intraday row and a "Brought forward from past returns" row (amount by type and what this year uses); a readout line (hover a row or tap a segment). The After set-off box adds new losses to carry and past losses left, and an LTCG bar: long-term gains booked, split into what absorbed them (this year's short-term / long-term losses, past long-term / short-term loss), exemption used, taxed part, then tax-free room left (unused past losses + exemption left), with "₹X more tax-free before 31 Mar".
 - Past returns → Losses carried forward: one bar per type (Intraday, Short-term, Long-term), one segment per year's loss, amount on the right, last usable AY under the bar; hover/tap for each segment. A type with nothing to carry has no bar.
 - The "How the year's tax is worked out" table stretches to its column's height.
-- KPIs: tax for the year, TDS so far (and by March), likely to pay / refund (advance tax flagged above ₹10K), last return refund. TDS-by-month bars (actual solid, expected striped). Past returns table, losses carried forward, "Still needed" list.
+- KPIs: tax for the year, TDS so far (and by March), likely to pay / refund (advance tax flagged above ₹10K), last return refund. TDS-by-month bars (actual solid, expected striped). Past returns table, losses carried forward, and a collapsible "Still needed for this year (n)" (closed by default) that also holds the not-tax-advice note.
 - Bonus and savings interest are editable (online to the tax doc, offline to the browser). The eye toggle masks the section. A tracker, not tax advice.
 
 ---
@@ -1030,13 +1055,17 @@ Card statements update the Cards section the day they arrive: a month still coll
 6. **Savings:** type each balance on the Savings page (or write `bank/<id>` bal, asof, src, hist). The emergency-fund account should match `months.emergency_fund`.
 7. **Tax:** from the payslip update `tax/fy*` salary (`ytd_gross`, `ytd_to`) and `tds.months`; after any sale add capital-gains rows; once a year add the filed return to `returns` and set `refund_got` when it arrives.
 8. State the bank floor in the summary: `travel_fund + bank_floor`, plus the crash figure `travel_fund + crash_floor`.
+9. **Salary-account statement (once a month):** write `months/<YYYY-MM>.stmt.<bankId>` with the statement's opening and closing balances and every line tagged (`t`, `n`, `bm`, `ref`); save the closing balance to `bank.hist`/`hist_at`; match card payments to `cards.bills` by card and bill month (the debit may fall in another month; differences up to the larger of ₹200 or 1% are not exceptions); link family or employer credits to `inflows`. Ask the user only for genuine exceptions (an unexplained credit, a paid bill with no debit, a mismatch).
+10. **Review evidence:** for each item checked, write `review.<section>.cov.<item>` with `src`, `at` and `v` (the value checked). Never seal a month.
+11. **Month opening and saving are automatic:** the page opens the new month on the 1st (a weekly task can create it if the page was not opened) and saves the monthly record from the 10th if the user did not.
 
 ### 5.4 Documents to collect each month
 
 - Credit-card statements, or exports from the card apps.
 - Salary slip.
-- Savings-account balances (one per account).
-- Broker tradebook and tax P&L (after any sale).
+- The salary-account statement for the month (the only bank statement needed).
+- Savings-account balances for the other accounts, dated at month end (one message is enough).
+- Broker tradebook and tax P&L (after any sale; for the first few months, also the monthly tradebook as an audit of recorded buys).
 - AIS/TIS once a quarter (dividends, TDS); last year's filed return once a year.
 - Mutual-fund CAS (CAMS + KFintech).
 - Home-loan statement.
@@ -1168,3 +1197,6 @@ The LLM runs this as a staged interview. Ask one stage at a time, confirm a summ
 - [ ] Income: Salary journey views (Timeline / By year / Raises) and 3Y–All windows redraw; readout follows hover and arrow keys.
 - [ ] Tax: brought-forward losses reduce LTCG/STCG as in 4.17; the capital-gains and carried-forward bars show hover/tap readouts.
 - [ ] Rewards: wallet total = Σ worth; recording and removing a redemption moves the balance both ways.
+- [ ] Monthly record: saving a month, switching months and saving it again keeps one record per month and updates its saved date; a pending statement does not block saving; works offline (browser only).
+- [ ] Month opening: on the 1st the new month is created once from last month's fixed items and a parked `next_salary`; nothing is written offline.
+- [ ] Reconciliation: a sample statement shows "reconciled" with its opening and closing; only genuine exceptions appear.

@@ -10,7 +10,7 @@ Skills follow the open `SKILL.md` format. They work in Claude (as an uploaded sk
 
 | Skill | What it builds | Status |
 |---|---|---|
-| [Personal Finance Dashboard](skills/personal-finance-dashboard) | An interactive dashboard (India-first) covering monthly cash flow and a cash-flow forecast, cards and spending, investments (stocks, mutual funds, US stocks, EPF/PPF/NPS), a retirement-at-60 projection, card rewards, savings accounts, net worth, tax, goals, loans, bills and insurance. Works offline as a single file. | ✅ v1.5.1 |
+| [Personal Finance Dashboard](skills/personal-finance-dashboard) | An interactive dashboard (India-first) covering monthly cash flow and a cash-flow forecast, cards and spending, investments (stocks, mutual funds, US stocks, EPF/PPF/NPS), a retirement-at-60 projection, card rewards, savings accounts, net worth, tax, goals, loans, bills and insurance. Works offline as a single file. | ✅ v1.8 |
 | Card statement analyser | Category spend, milestone and fee-waiver tracking from monthly statements | Planned |
 | Insurance review | Term and health cover gaps, premium history, renewals | Planned |
 
@@ -44,7 +44,7 @@ Skills follow the open `SKILL.md` format. They work in Claude (as an uploaded sk
 
 **Try it in 10 seconds:** download [`sample-dashboard.html`](skills/personal-finance-dashboard/assets/sample-dashboard.html) and open it in Chrome or Safari.
 
-**What's new in v1.7** (20-Nov-2026): a Salary journey panel (Timeline / By year / Raises, 3Y–All), brought-forward losses applied in the tax estimate, capital-gains and losses-carried-forward bars with hover readouts, and an explicit month rule for salary and reimbursements: see the [changelog](CHANGELOG.md).
+**What's new in v1.8** (28-Nov-2026): a Monthly record panel with one save per month (auto-saved by the 10th), months that open themselves on the 1st, a forecast that refreshes itself in the last week of each month, a simple salary-account reconciliation (one statement, other accounts balance-only, card payments matched to bills), fund XIRR columns and pills: see the [changelog](CHANGELOG.md).
 
 ## How to use a skill
 

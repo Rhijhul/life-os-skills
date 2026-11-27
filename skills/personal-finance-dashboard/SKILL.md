@@ -66,6 +66,8 @@ The skill works with any agent that can read files and run Python. Hosting the p
 10. **Every bank account says what it must hold.** Each `bank/<id>` record has a `need` (floor, float, target, emi, hold, locked or none); spare cash is everything above it. The emergency-fund account is never counted as spare.
 11. **Tax is a tracker, not advice.** Build `tax/fy<YYYY-YY>` only from the user's payslip, AIS/TIS, capital-gains reports and filed returns; leave unknowns `null` and list them in `todo`.
 12. **One monthly record, shared everywhere.** Salary, other income, mutual funds and stocks live once in `months/<YYYY-MM>`; Income, Investments and Cash flow read and edit the same fields. Card spend is always the full statement amount; money anyone pays back goes to `inflows/*` as Other money in for the month it arrives (it also moves the receiving account's balance), and each receipt counts once. A month record is the money available to spend that month: salary credited at the end of the previous month belongs to it, and reimbursements paid with a salary belong to the month after that salary arrives.
+13. **Statements are evidence, kept by the assistant.** Each month, one salary-account statement goes into `months/<YYYY-MM>.stmt` with its opening and closing balances and tagged lines; other accounts are balance-only (dated month-end balances). Card bills stay in `cards`, actual debits stay on the statement, matched by card and bill month. Review evidence (`review.<section>.cov`) records what was checked and the value checked. Ask the user only for genuine exceptions.
+14. **Months open and save themselves.** The page creates the new month on the 1st (from last month's fixed items and any `next_salary`), saves the monthly record (`records/<YYYY-MM>`) from the 10th if the user has not, and saves a fresh forecast in the last week of each month. A monthly record never touches the forecast baseline.
 
 ## Workflow
 
@@ -127,7 +129,7 @@ Run the checklist in SOP section 7:
 
 Follow SOP section 5:
 - weekly portfolio refresh;
-- monthly cash-flow update with the documents list (including each bank balance and the payslip for Tax);
+- monthly cash-flow update with the documents list (the salary-account statement, dated balances for the other accounts, the payslip for Tax, card statements);
 - yearly rollovers.
 
 Every refresh writes only changed records, pinned to the version it read, in one batch. It updates `settings/main.last_updated` and never republishes the page. If the platform supports scheduled tasks, create the weekly one.

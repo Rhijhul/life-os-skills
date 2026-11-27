@@ -2,6 +2,17 @@
 
 Newest first. One entry per release: date, version, what changed.
 
+## Personal Finance Dashboard v1.8 · 28-Nov-2026
+
+- **Monthly record (new, To-do):** one compact panel per month (last saved date, salary-account check status, up to three items that need you) and one button, "Save <Month Year>". It stores a copy of the month's figures, dated balances for every account, each card's bill and paid status and the check status in `records/<YYYY-MM>`; saving again replaces it. Works while the statement is pending; saved automatically from the 10th if you forget. Review details and the Notion export sit behind one Details control.
+- **Months open themselves:** on the 1st the page creates the new month from last month's fixed items and a salary already reported for it (`months.next_salary`); a weekly task can do it if the page was not opened.
+- **Forecast vs actual:** each month is compared with the latest forecast saved before it began (Actual only when none); the page saves a fresh forecast once in the last week of every month. The duplicate "Save this forecast" button is gone; "Save current forecast as baseline" stays as optional.
+- **Reconciliation, simplified:** one salary-account statement per month (`months.stmt`) with opening and closing balances; other accounts are balance-only; card payments matched to bills by card and bill month (bill and debit kept separate, small differences not flagged); one status line and corrections only for items that need you. Budget-month labels for salary and rent ("Oct payslip (pays Nov)").
+- **Review evidence:** `review.<section>.cov` records what was checked and the value checked, so a later change flags only that item; "received" is kept apart from "checked".
+- **Investments:** fund XIRR column (Gain → Total return), first-buy pills, one-line pills on tiles with hover/tap text; PPF maturity pill.
+- **Tax:** "Still needed for this year" is collapsible (closed by default) and holds the not-tax-advice note.
+- **Docs and scripts:** SOP schema for `stmt`, `review`, `next_salary`, `records`, `bank.hist_at`; month opening, monthly record and reconciliation views; monthly documents list; SKILL rules 13–14; `validate_data.py` checks `records` and `stmt`.
+
 ## Personal Finance Dashboard v1.7 · 20-Nov-2026
 
 - **Income → Salary journey (new):** from offer, appraisal and promotion letters (`settings.main.salary_journey`). Tiles for current CTC, growth per year (CAGR), last raise and since joining the current employer; views Timeline (step chart with markers by kind), By year (CTC at year end by employer, "Flat" years with a reason) and Raises (one bar per change, negatives below zero); 3Y / 5Y / 10Y / All window; hover, tap and arrow-key readout; works offline.
