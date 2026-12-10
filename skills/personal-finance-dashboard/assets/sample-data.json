@@ -174,7 +174,13 @@
      }
     ]
    },
-   "tax_refund_plan": "split when credited: part to the emergency fund, part to the goal reserve, the rest stays in the salary account"
+   "tax_refund_plan": "split when credited: part to the emergency fund, part to the goal reserve, the rest stays in the salary account",
+   "ef_plan": 4000,
+   "travel_plan": 5000,
+   "notion_records": {
+    "root": "",
+    "fy": {}
+   }
   }
  },
  "loans": {
@@ -2276,7 +2282,8 @@
      "qty": 20,
      "price": 97.4
     }
-   ]
+   ],
+   "loan_outstanding": 2846210.0
   }
  },
  "invest": {
@@ -6555,7 +6562,20 @@
    "todo": [
     "November payslip",
     "Savings-account interest for the year"
-   ]
+   ],
+   "employer": {
+    "month": "2026-11",
+    "gross": 1500000,
+    "taxable": 1400000,
+    "tax": 142000,
+    "tds_to_date": 95000,
+    "balance": 47000,
+    "monthly": 11750,
+    "perqs": {
+     "recognition_points": 18000
+    },
+    "src": "Employer tax sheet, Nov 2026 (salary only; capital gains and dividends not included)"
+   }
   }
  },
  "inflows": {

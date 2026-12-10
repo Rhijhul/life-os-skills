@@ -114,7 +114,9 @@ Conventions:
 | us_target_pct | number | Comparison point for the US share of retirement equity |
 | lounges | `{v, note}` | Lounge-access summary tile text |
 | card_note | string | Short note on the Cards section |
-| notion_parent | string | Notion page id for "Save this month" (optional) |
+| notion_parent | string | Notion page id for "Save this month" (optional, legacy) |
+| notion_records | `{root, fy:{<FY>: pageId}}` | Notion export for monthly records: `root` = parent page, `fy` = one page per financial year (created by the export, ids saved back). No page ids are hard-coded in the page |
+| ef_plan, travel_plan | number | Regular monthly adds to the emergency fund and the goal reserve. One-off extras typed in a month do not carry into the next month or the forecast; when missing, the last month's adds are used |
 | last_updated | ISO timestamp | Shown in the sidebar; set by every refresh |
 | last_updated_by | string | "weekly refresh", "monthly update", etc. |
 | card_limits | `{asof, issuers:[{id, name, cards[], limit, prev, changed, status 'confirmed'\|'provisional', note}]}` | Credit limits per issuer (cards sharing one limit are listed together and counted once). Editable on Cards → Spending; offline `localStorage` `pf-card-limits` |
@@ -149,7 +151,9 @@ Conventions:
 | next_salary | `{amt, date, for 'YYYY-MM', src}` | A salary credited at the end of this month for the next month, parked here until the next month's record exists |
 | auto_opened | `{at, from, by}` | Set when the record was created automatically (see 5.3) |
 | stmt | `{<bankId>: {from, to, open, close, src, at, by, txns:[{d, a, t, n, bm, ref, utr, who, cand}]}}` | Salary-account statement for the month, written by the maintaining LLM: signed amounts (`a`), type `t` = salary \| rent \| reimb \| card \| emi \| sip \| broker \| xfer \| other, `n` = card id or own bank id, `bm` = budget or bill month, `ref` = linked `inflows` id, `utr` = bank reference |
-| review | `{income\|banks\|cards\|investments: {status, at, by 'user'\|'claude', src, cov:{item:{from, to, src, at, kind, v, via}}, issues}}` | Monthly review evidence. `kind:'recorded'` = received, not yet checked; `v` = the value checked, so a later change flags only that item; `via` = paid from another account |
+| review | `{income\|banks\|cards\|investments: {status, at, by 'user'\|'claude', src, cov:{item:{from, to, src, at, kind, v, via}}, issues}}` | Monthly review evidence. `kind:'recorded'` = received (shown "received"), `kind:'checked'` = checked against the document (shown "covered"); `v` = the value checked, so a later change flags only that item; `via` = paid from another account. **Reopen** writes `{status:'open', by, at, src, cov, issues, fp:null, fl:null}` explicitly (a database merge never removes a key, so deleting the section would do nothing) |
+| loan_outstanding | number | Home-loan balance on the month's last day (from the loan statement); the Loans review compares it with `loans/home.outstanding` |
+| closed_on | date | Set when the month is closed by saving its record |
 | recon_ev | `{key: {date, amt}}` | Corrections typed under Details & corrections (e.g. `card:<id>` payment date and amount) |
 
 **Month opening:** the first online open on or after the 1st creates the new month from last month's fixed items (EMI unpaid, SIP, goal contributions added to the balances, other income) and `next_salary` when it is for that month; otherwise the salary is carried as expected. Offline copies never write.
@@ -196,6 +200,8 @@ Conventions:
 | cards | object | `{cardId: {name, months:{YYYY-MM: net spend}, bills:{YYYY-MM: bill}, coverage:{YYYY-MM: note}, last_stmt, tx, year_start:'MM-DD', year_basis, lifetime_free?}}` |
 
 Optional extra category `EMIs, fees & cashback` for statement-item lines (EMI instalments, fees, cashback credits, EMI conversions), so each statement's rows add up to its bill. These lines count in card spend but are left out of milestones, Top merchants and Biggest purchases. A card whose statement has no transaction detail gets one row per statement with merchant `<Card> statement total (no transaction detail)`.
+
+**Partial months:** a card counts as "in" for a month once its statement is loaded (`last_stmt` reaches it) or its month total is recorded (a ₹0 card included). A month is complete once every expected card is in; until then, month-on-month comparisons (spending drivers, vs last month) use only the cards that are in for both months, so a missing statement never reads as a fall in spending.
 
 The 18 sample categories, in index order:
 
@@ -378,6 +384,7 @@ A new document starts each April.
 | losses_cf | array | `{cat 'spec'\|'stcl'\|'ltcl', kind, amt, ay, fy, last_ay, note}` losses carried forward, one per year and type, from Schedule CFL of the last return (`cat` is guessed from `kind` when missing) |
 | lrs | `{ytd}` | Money sent abroad this year (TCS context) |
 | returns | array, newest first | `{ay, fy, form, filed, everified, status, ack, regime, income, tax, tds, adv_tax, sa_tax, tcs, refund, refund_got}` past returns (`everified` date and `status` from the e-filing portal, e.g. "Under processing"); missing values show "—" |
+| employer | `{month, gross, taxable, tax, tds_to_date, balance, monthly, perqs:{name: ₹}, src}` | The employer's own tax projection from the latest monthly tax sheet (salary only). Shown as "Employer tax sheet (salary only)" in the tax table; perquisites such as recognition points are taxed through the spread monthly TDS, not when credited |
 | todo | string[] | Documents still needed this year |
 
 Rules:
@@ -415,7 +422,9 @@ Offline, entries and edits are kept in `localStorage` `pf-inflows`. Receipts alr
 | cards | `[{id, name, bill, paid}]` | Each card's bill and paid status for the month, straight from `cards` |
 | figures | object | Copy of the month record without `review`, `stmt` and `recon_ev` |
 
-Saving the same month again replaces its record. From the 10th, a month that was never saved is saved automatically. The forecast baseline (`settings.cf.saved`) is separate and never touched by a monthly record. Offline: `localStorage` `pf-off-records`.
+A record is a frozen copy for reference and the Notion export: nothing on the page calculates from it; live figures always come from `months` and the other collections.
+
+Saving a past month also closes it (`months.status:'closed'`, `closed_on`). Saving the same month again replaces its record. From the 10th, a month that was never saved is saved automatically. The forecast baseline (`settings.cf.saved`) is separate and never touched by a monthly record. Offline: `localStorage` `pf-off-records`.
 
 ---
 
@@ -616,7 +625,7 @@ Sections top to bottom (each is `<section id>` with a `.pagehead`):
 ### 4.1 Sidebar
 
 - Brand (H1) and eye toggle.
-- Month picker: prev/next buttons, a month `<select>` and a year `<select>`, over all `months` docs. Years come from the month records; the next year is listed greyed "<year> (Jan)" until its first month record exists. The next calendar month is listed as "<Mon> · next" as soon as a card bill for it exists (no `months` record needed). The page opens on the current calendar month (a saved choice wins).
+- Month picker: prev/next buttons, a month `<select>` and a year `<select>`, over all `months` docs. Years are plain numbers from the month records (plus the next month's year). Month names carry no year. Labels are automatic: a saved or closed past month = plain name; a past month not yet saved = "<Mon> · to close"; the current month = "<Mon> · now" (listed even before its figures exist); the next calendar month = "<Mon> · next", listed under the last year that has records even when it falls in the next year. Saving a month removes its "to close". The page opens on the current calendar month (a saved choice wins).
 - "Updated …" line from `settings.main.last_updated`.
 - Status chip (month open/closed).
 - Nav (five groups). The To-do link shows a count badge of Needs attention items, coloured by the most urgent; hidden when there are none.
@@ -656,7 +665,7 @@ Sections top to bottom (each is `<section id>` with a `.pagehead`):
 - **Freedom runway:** `latest total / (monthly spend setting × 12)` years. Tagged "Asset coverage · not liquid cash".
 - **Compounding at work:** growth share = `1 − contributions / forecast` at 60, with contributions = opening balance + all deposits.
 - **Home loan paid off:** `(original − outstanding) / original`. "Estimated end" = `loans/home.ends`. Links to the prepayment calculator.
-- **Wealth added this month:** latest `trend.total` − total at the end of the previous month.
+- **Wealth added this month:** latest `trend.total` − total at the end of the previous month, like for like: when the earlier point was saved on a different basis (e.g. before a holding was added), it is adjusted first (`_pre` adjustment) so a new account never shows as wealth added.
 - **Term life cover:** a stacked split bar of term policies with a one-line legend (Personal / Employer).
   - Total = Σ cover of `insurance` docs with `kind: 'term'`.
   - Line under the legend: total ÷ `loans/home.outstanding` as "N× the home loan left" (kept below the legend so both insurance bars line up).
@@ -1049,11 +1058,11 @@ Card statements update the Cards section the day they arrive: a month still coll
    - status `open`; set the previous month to `closed`
    - one-line note
 2. **Card statements:** for each new statement, append rows to `ccspend/tx-<card>-<FY>` with category indexes. Update `ccspend/meta.cards[card].months/bills/last_stmt/tx`, and `meta.to`/`asof`. Then update `cards/<card>.bills[due month]`.
-3. **Loans:** update `outstanding` (and `emis_left`) after each EMI.
+3. **Loans:** update `outstanding` (and `emis_left`) after each EMI; write the month-end balance to `months.loan_outstanding` and `loans/home.outstanding_asof`.
 4. **Rewards:** add the new statement to `rewards/main.points.rows` and `cashback.rows`; update each programme's `bal`, `asof`, `src` and `expiring`. Keep redemptions the page recorded.
 5. **Actions:** add next month's to-dos; mark done ones.
 6. **Savings:** type each balance on the Savings page (or write `bank/<id>` bal, asof, src, hist). The emergency-fund account should match `months.emergency_fund`.
-7. **Tax:** from the payslip update `tax/fy*` salary (`ytd_gross`, `ytd_to`) and `tds.months`; after any sale add capital-gains rows; once a year add the filed return to `returns` and set `refund_got` when it arrives.
+7. **Tax:** from the payslip update `tax/fy*` salary (`ytd_gross`, `ytd_to`) and `tds.months`; from the employer's monthly tax sheet write `tax.employer` and `tds.monthly_next`; after any sale add capital-gains rows; once a year add the filed return to `returns` and set `refund_got` when it arrives.
 8. State the bank floor in the summary: `travel_fund + bank_floor`, plus the crash figure `travel_fund + crash_floor`.
 9. **Salary-account statement (once a month):** write `months/<YYYY-MM>.stmt.<bankId>` with the statement's opening and closing balances and every line tagged (`t`, `n`, `bm`, `ref`); save the closing balance to `bank.hist`/`hist_at`; match card payments to `cards.bills` by card and bill month (the debit may fall in another month; differences up to the larger of ₹200 or 1% are not exceptions); link family or employer credits to `inflows`. Ask the user only for genuine exceptions (an unexplained credit, a paid bill with no debit, a mismatch).
 10. **Review evidence:** for each item checked, write `review.<section>.cov.<item>` with `src`, `at` and `v` (the value checked). Never seal a month.

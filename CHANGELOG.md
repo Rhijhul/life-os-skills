@@ -2,6 +2,19 @@
 
 Newest first. One entry per release: date, version, what changed.
 
+## Personal Finance Dashboard v1.9 · 10-Dec-2026
+
+- **Saving closes the month:** "Save <Month>" on a past month also closes it (`status: closed`, `closed_on`). A saved record is a frozen copy for reference and the Notion export; nothing calculates from it.
+- **Month picker labels itself:** plain year numbers and month names without a year; a past month not yet saved shows "· to close", the current month "· now" (listed even before its figures exist), the next month "· next" (also when it falls in the next year). No typing, no dates to set.
+- **Reopen works:** reopening a reviewed section writes an explicit open entry, so the section can be reviewed again online and offline.
+- **Loans review:** the month's checked loan balance is `months.loan_outstanding` (from the loan statement), compared with `loans/home.outstanding`.
+- **Tax:** new "Employer tax sheet (salary only)" row from the employer's monthly tax projection (`tax.employer`): taxable salary, tax, still to deduct and the monthly TDS to March. Year-to-date gross alignment with the payslip.
+- **Like for like:** "Wealth added this month" adjusts an earlier total saved on a different basis; partial card months compare only the cards that are in for both months (a ₹0 card counts as in).
+- **Goal reserve and emergency fund:** regular monthly adds come from `settings.main.ef_plan` / `travel_plan`, so a one-off extra stays in its month.
+- **Cash flow:** compact summary cards; both charts grow to fill their panels (resize-aware). One-line Month-by-month note on Overview.
+- **Notion export:** the monthly-records parent and yearly pages come from `settings.main.notion_records` (no hard-coded ids).
+- **Docs and scripts:** SOP schema for `ef_plan`/`travel_plan`, `notion_records`, `loan_outstanding`, `closed_on`, `tax.employer`, review `kind` and Reopen, partial card months; picker rules; SKILL rules 15–16. Sample data adds an employer tax sheet, monthly plans and a loan balance.
+
 ## Personal Finance Dashboard v1.8 · 28-Nov-2026
 
 - **Monthly record (new, To-do):** one compact panel per month (last saved date, salary-account check status, up to three items that need you) and one button, "Save <Month Year>". It stores a copy of the month's figures, dated balances for every account, each card's bill and paid status and the check status in `records/<YYYY-MM>`; saving again replaces it. Works while the statement is pending; saved automatically from the 10th if you forget. Review details and the Notion export sit behind one Details control.
